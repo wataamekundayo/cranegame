@@ -1,0 +1,416 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>プライズ登場カレンダー</title>
+<meta name="claude:search" content="クレーンゲームのプライズフィギュアが、いつ登場するかを月間カレンダーとリストで見られるページです。登場日、メーカー、シリーズ名、取扱先を確認でき、自分が行く店舗の入荷メモも残せます。UFOキャッチャーの新作スケジュール、ゲーセンの入荷予定表。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Space+Grotesk:wght@500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+/* Layout: a toolbar over a month grid. Phone shows dots in cells and the picked day's list beneath; wide screens show titles in cells. */
+:root {
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --surface-2: #f0eee8;
+  --ink: #1d2030;
+  --muted: #5d6174;
+  --line: #e1ded5;
+  --accent: #1f4fd8;
+  --accent-ink: #ffffff;
+  --today: #fff1c2;
+  --c-sega: #1f5fbf;
+  --c-bandai: #c2410c;
+  --c-taito: #0e7c5a;
+  --c-furyu: #a8267f;
+  --c-other: #626879;
+  --font-head: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+  --font-body: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --font-num: "Space Grotesk", "Noto Sans JP", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14161f; --surface: #1d202c; --surface-2: #262a39; --ink: #eceef7; --muted: #a2a8c0; --line: #32364a;
+    --accent: #8fa8ff; --accent-ink: #11142a; --today: #3b3414;
+    --c-sega: #6fa3ff; --c-bandai: #ff9a5c; --c-taito: #4fd1a2; --c-furyu: #f27fcf; --c-other: #a3a9bd; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14161f; --surface: #1d202c; --surface-2: #262a39; --ink: #eceef7; --muted: #a2a8c0; --line: #32364a;
+  --accent: #8fa8ff; --accent-ink: #11142a; --today: #3b3414;
+  --c-sega: #6fa3ff; --c-bandai: #ff9a5c; --c-taito: #4fd1a2; --c-furyu: #f27fcf; --c-other: #a3a9bd; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.6;
+  padding-block: 20px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1040px; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-family: var(--font-head); font-size: 1.6rem; line-height: 1.2; margin: 0; }
+h2 { font-family: var(--font-head); font-size: 1.05rem; margin: 0; }
+.sub { color: var(--muted); font-size: .85rem; margin: 4px 0 0; }
+.note { color: var(--muted); font-size: .8rem; margin: 0; }
+.xlink { display: inline-block; margin-top: 10px; font-size: .85rem; font-weight: 700; color: var(--accent); text-decoration: none; border: 1px solid var(--accent); border-radius: 999px; padding: 5px 14px; }
+button { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.month-nav { display: flex; align-items: center; gap: 6px; }
+.month-title { font-family: var(--font-head); font-weight: 700; font-size: 1.25rem; min-width: 7.5em; text-align: center; }
+.icon-btn { width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 1.1rem; line-height: 1; }
+.pill-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 7px 14px; cursor: pointer; font-size: .85rem; }
+.view { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.view button { border: 0; background: transparent; padding: 7px 14px; font-size: .85rem; color: var(--muted); cursor: pointer; }
+.view button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; font-size: .82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--c-other)); display: inline-block; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.search { flex: 1 1 180px; min-width: 0; max-width: 280px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-width: 0; }
+.dow, .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.dow span { text-align: center; font-size: .75rem; color: var(--muted); padding-bottom: 4px; }
+.dow span:first-child { color: var(--c-bandai); }
+.day { min-height: 54px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 4px 5px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.day.blank { border-color: transparent; background: transparent; cursor: default; }
+.day.today { background: var(--today); }
+.day[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.day .n { font-family: var(--font-num); font-weight: 700; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.dots { display: flex; flex-wrap: wrap; gap: 3px; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); display: block; }
+.cnt { display: none; font-size: .7rem; color: var(--muted); }
+.pills { display: none; flex-direction: column; gap: 2px; min-width: 0; }
+.pills span { font-size: .72rem; line-height: 1.3; padding: 1px 5px; border-radius: 5px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 14%, var(--surface)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 720px) {
+  .day { min-height: 112px; padding: 6px; }
+  .dots { display: none; }
+  .pills { display: flex; }
+  .cnt { display: block; }
+}
+
+.agenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.group-head { display: flex; align-items: baseline; gap: 10px; padding: 14px 0 6px; border-bottom: 1px solid var(--line); }
+.group-head:first-child { padding-top: 0; }
+.group-head b { font-family: var(--font-num); font-size: 1.05rem; }
+.item { border-bottom: 1px solid var(--line); }
+.item:last-child { border-bottom: 0; }
+.item-btn { width: 100%; text-align: left; background: transparent; border: 0; padding: 10px 2px; cursor: pointer; display: grid; grid-template-columns: 4px 1fr; gap: 0 12px; }
+.item-btn::before { content: ""; background: var(--c); border-radius: 2px; grid-row: 1 / 3; }
+.item-title { font-weight: 700; overflow-wrap: anywhere; }
+.item-meta { color: var(--muted); font-size: .8rem; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.tag { font-size: .72rem; padding: 0 9px; border-radius: 999px; border: 1px solid var(--c); color: var(--ink); background: color-mix(in srgb, var(--c) 12%, var(--surface)); }
+.tag.plain { border-color: var(--line); background: var(--surface-2); color: var(--muted); }
+.detail { padding: 2px 2px 14px 18px; display: grid; gap: 10px; }
+.kv { display: grid; grid-template-columns: 6.5em 1fr; gap: 4px 10px; margin: 0; font-size: .88rem; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+textarea { font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; width: 100%; min-height: 4.4em; resize: vertical; }
+.save { font-weight: 700; border: 0; border-radius: 10px; padding: 9px 16px; background: var(--accent); color: var(--accent-ink); cursor: pointer; justify-self: start; }
+.save:disabled { opacity: .55; cursor: default; }
+.empty { color: var(--muted); text-align: center; padding: 22px 0 10px; margin: 0; }
+.undated { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+footer { color: var(--muted); font-size: .78rem; display: grid; gap: 4px; }
+footer a { color: var(--accent); overflow-wrap: anywhere; }
+.msg { font-size: .82rem; min-height: 1.3em; margin: 0; }
+@media (prefers-reduced-motion: no-preference) { .day, .chip, .icon-btn { transition: background-color .12s ease; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>プライズ登場カレンダー</h1>
+    <p class="sub" id="updated">登場日のデータを読み込んでいます…</p>
+    <a class="xlink" href="https://claude.ai/artifact/SAsCx4oP4rXLJzDV8dizU6" target="_blank" rel="noopener noreferrer">クレーン収支帳を開く →</a>
+  </header>
+
+  <div class="bar">
+    <div class="month-nav">
+      <button type="button" class="icon-btn" id="prev" aria-label="前の月">‹</button>
+      <div class="month-title" id="mtitle" aria-live="polite"></div>
+      <button type="button" class="icon-btn" id="next" aria-label="次の月">›</button>
+    </div>
+    <button type="button" class="pill-btn" id="go-today">今日</button>
+    <div class="view" role="group" aria-label="表示の切り替え">
+      <button type="button" data-view="cal" aria-pressed="true">カレンダー</button>
+      <button type="button" data-view="list" aria-pressed="false">リスト</button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <div class="filters" id="makers" role="group" aria-label="メーカーで絞り込む"></div>
+    <input class="search" id="q" type="search" placeholder="作品名・キャラで探す" aria-label="作品名やキャラ名で探す" autocomplete="off">
+  </div>
+
+  <section class="panel" id="cal-panel" aria-label="月間カレンダー">
+    <div class="dow" aria-hidden="true"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="day-title">
+    <div id="day-head" style="display:flex;align-items:baseline;gap:10px;margin-bottom:6px">
+      <h2 id="day-title">登場予定</h2><p class="note" id="day-count"></p>
+    </div>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    <ul class="agenda" id="agenda"></ul>
+    <p class="empty" id="empty" hidden></p>
+    <div class="undated" id="undated" hidden>
+      <h2>日付が未定のもの</h2>
+      <p class="note" style="margin-bottom:6px">登場の週だけ発表されているものです。</p>
+      <ul class="agenda" id="undated-list"></ul>
+    </div>
+  </section>
+
+  <footer>
+    <div id="note"></div>
+    <div id="sources"></div>
+    <div>店舗ごとの入荷は、公式サイトや各店舗の発表で変わります。各項目の「入荷メモ」に、自分の行く店舗の状況を書き残せます(自分だけが見られます)。</div>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var pad = function (n) { return String(n).padStart(2, "0"); };
+  var WEEK = ["日", "月", "火", "水", "木", "金", "土"];
+  var MAKER_VAR = { "セガ": "--c-sega", "バンダイスピリッツ": "--c-bandai", "タイトー": "--c-taito", "フリュー": "--c-furyu" };
+  var colorOf = function (m) { return "var(" + (MAKER_VAR[m] || "--c-other") + ")"; };
+  var makerKey = function (it) { return it.m && MAKER_VAR[it.m] ? it.m : "その他"; };
+
+  function h(tag, attrs) {
+    var e = document.createElement(tag);
+    var a = attrs || {};
+    Object.keys(a).forEach(function (k) {
+      var v = a[k];
+      if (k === "class") e.className = v;
+      else if (k === "style") e.setAttribute("style", v);
+      else if (k.indexOf("on") === 0) e.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) e.setAttribute(k, v);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      if (Array.isArray(c)) { c.forEach(function (x) { e.append(x instanceof Node ? x : String(x)); }); continue; }
+      e.append(c instanceof Node ? c : String(c));
+    }
+    return e;
+  }
+
+  var now = new Date();
+  var todayKey = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+  var state = { month: todayKey.slice(0, 7), day: todayKey, view: "cal", maker: "all", q: "", open: null };
+  var months = {};   // "YYYY-MM" -> items[]
+  var notes = {};    // itemId -> text (private)
+  var notesCol = null;
+  var loaded = false;
+  var dirty = false;
+  var dataErr = "";
+
+  function allItems() {
+    var out = [];
+    Object.keys(months).forEach(function (k) { (months[k] || []).forEach(function (it) { out.push(Object.assign({ mk: k }, it)); }); });
+    return out;
+  }
+  function visible(it) {
+    if (state.maker !== "all" && makerKey(it) !== state.maker) return false;
+    if (state.q) {
+      var hay = (it.t + " " + (it.l || "") + " " + (it.m || "")).toLowerCase();
+      if (hay.indexOf(state.q.toLowerCase()) < 0) return false;
+    }
+    return true;
+  }
+  function monthItems() { return allItems().filter(function (it) { return it.mk === state.month && visible(it); }); }
+  function dateLabel(d) {
+    var p = d.split("-");
+    var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    return Number(p[1]) + "/" + Number(p[2]) + "(" + WEEK[dt.getDay()] + ")";
+  }
+  function monthLabel(k) { var p = k.split("-"); return p[0] + "年" + Number(p[1]) + "月"; }
+  function shiftMonth(k, d) {
+    var p = k.split("-"); var dt = new Date(Number(p[0]), Number(p[1]) - 1 + d, 1);
+    return dt.getFullYear() + "-" + pad(dt.getMonth() + 1);
+  }
+
+  /* ---------- render ---------- */
+  function renderMakers() {
+    var box = $("makers");
+    var seen = {};
+    allItems().forEach(function (it) { seen[makerKey(it)] = true; });
+    var order = ["セガ", "バンダイスピリッツ", "タイトー", "フリュー", "その他"].filter(function (k) { return seen[k]; });
+    box.replaceChildren(h("button", { type: "button", class: "chip", "aria-pressed": String(state.maker === "all"), onclick: function () { state.maker = "all"; renderAll(); } }, "すべて"));
+    order.forEach(function (k) {
+      box.append(h("button", { type: "button", class: "chip", style: "--c:" + colorOf(k), "aria-pressed": String(state.maker === k), onclick: function () { state.maker = state.maker === k ? "all" : k; renderAll(); } }, h("i"), k));
+    });
+  }
+
+  function renderGrid() {
+    var grid = $("grid");
+    grid.replaceChildren();
+    var p = state.month.split("-");
+    var y = Number(p[0]), m = Number(p[1]);
+    var first = new Date(y, m - 1, 1).getDay();
+    var days = new Date(y, m, 0).getDate();
+    var by = {};
+    monthItems().forEach(function (it) { if (it.d) (by[it.d] = by[it.d] || []).push(it); });
+    for (var i = 0; i < first; i++) grid.append(h("div", { class: "day blank", "aria-hidden": "true" }));
+    for (var d = 1; d <= days; d++) {
+      var key = state.month + "-" + pad(d);
+      var list = by[key] || [];
+      var cls = "day" + (key === todayKey ? " today" : "");
+      var btn = h("button", { type: "button", class: cls, "aria-pressed": String(state.day === key),
+        "aria-label": m + "月" + d + "日、" + list.length + "件", onclick: (function (k) { return function () { state.day = k; renderAll(); }; })(key) },
+        h("span", { class: "n" }, d),
+        h("span", { class: "dots" }, list.slice(0, 6).map(function (it) { return h("i", { style: "--c:" + colorOf(it.m) }); })),
+        h("span", { class: "pills" }, list.slice(0, 3).map(function (it) { return h("span", { style: "--c:" + colorOf(it.m) }, it.t); })),
+        list.length > 3 ? h("span", { class: "cnt" }, "ほか" + (list.length - 3) + "件") : null);
+      grid.append(btn);
+    }
+  }
+
+  function itemView(it) {
+    var open = state.open === it.id;
+    var meta = h("div", { class: "item-meta" },
+      it.m ? h("span", { class: "tag", style: "--c:" + colorOf(it.m) }, it.m) : null,
+      it.l ? h("span", {}, it.l) : null,
+      it.x ? h("span", { class: "tag plain" }, it.x) : null,
+      it.w && it.d ? h("span", {}, it.w) : null);
+    var btn = h("button", { type: "button", class: "item-btn", style: "--c:" + colorOf(it.m), "aria-expanded": String(open),
+      onclick: function () { state.open = open ? null : it.id; renderList(); } },
+      h("span", { class: "item-title" }, it.t), meta);
+    var li = h("li", { class: "item" }, btn);
+    if (open) {
+      var ta = h("textarea", { id: "note-" + it.id, maxlength: "400", placeholder: "例: 駅前のゲーセンに入荷済み。UFO9に設置" });
+      ta.value = notes[it.id] || "";
+      ta.addEventListener("input", function () { dirty = true; });
+      var save = h("button", { type: "button", class: "save", onclick: function () { saveNote(it.id, ta.value.trim(), save); } }, "保存する");
+      if (!notesCol) { ta.disabled = true; save.disabled = true; ta.placeholder = "入荷メモを保存するには、サインインした状態でページを開いてください。"; }
+      li.append(h("div", { class: "detail" },
+        h("dl", { class: "kv" },
+          h("dt", {}, "登場日"), h("dd", {}, it.d ? dateLabel(it.d) + (/順次|から|週/.test(it.w || "") ? "(" + it.w + ")" : "") : it.w),
+          h("dt", {}, "メーカー"), h("dd", {}, it.m || "発表元の一覧に記載なし"),
+          h("dt", {}, "シリーズ"), h("dd", {}, it.l || "-"),
+          h("dt", {}, "取扱先"), h("dd", {}, it.ch || "全国のゲームセンターとオンラインクレーン。店舗ごとの入荷日は公式発表を確認してください。" + (it.x ? "(" + it.x + ")" : ""))),
+        h("label", { for: "note-" + it.id, class: "note" }, "入荷メモ(自分用)"), ta, save));
+    }
+    return li;
+  }
+
+  function renderList() {
+    var ul = $("agenda");
+    var items = monthItems();
+    var dated = items.filter(function (it) { return it.d; });
+    var undated = items.filter(function (it) { return !it.d; });
+    var shown;
+    var title;
+    if (state.view === "cal") {
+      shown = dated.filter(function (it) { return it.d === state.day; });
+      title = state.day.slice(0, 7) === state.month ? dateLabel(state.day) + "の登場予定" : "登場予定";
+    } else {
+      shown = dated; title = monthLabel(state.month) + "の登場予定";
+    }
+    $("day-title").textContent = title;
+    $("day-count").textContent = loaded ? shown.length + "件" : "";
+    ul.replaceChildren();
+    if (state.view === "list") {
+      var last = "";
+      shown.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; }).forEach(function (it) {
+        if (it.d !== last) { last = it.d; ul.append(h("li", { class: "group-head" }, h("b", {}, dateLabel(it.d)))); }
+        ul.append(itemView(it));
+      });
+    } else {
+      shown.forEach(function (it) { ul.append(itemView(it)); });
+    }
+    var empty = $("empty");
+    if (!loaded) { empty.hidden = false; empty.textContent = dataErr || "読み込み中…"; }
+    else if (!shown.length) {
+      empty.hidden = false;
+      var any = allItems().length;
+      empty.textContent = !any ? "登場予定のデータがまだ登録されていません。"
+        : state.view === "cal" ? "この日に登場予定のプライズは見つかりませんでした。日付を選び直すか、絞り込みを外してください。"
+        : "この月に登場予定のプライズは登録されていません。";
+    } else empty.hidden = true;
+    var ud = $("undated"), udl = $("undated-list");
+    udl.replaceChildren();
+    undated.forEach(function (it) { udl.append(itemView(it)); });
+    ud.hidden = !undated.length;
+  }
+
+  function renderMeta(meta) {
+    if (!meta) return;
+    $("updated").textContent = "最終確認: " + (meta.checkedAt || "-");
+    $("note").textContent = meta.note || "";
+    var s = $("sources");
+    s.replaceChildren();
+    (meta.sources || []).forEach(function (x) {
+      if (!x || typeof x.url !== "string" || x.url.indexOf("https://") !== 0) return;
+      s.append(h("div", {}, "情報元: ", h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer" }, String(x.label || x.url))));
+    });
+  }
+
+  function renderAll() {
+    $("mtitle").textContent = monthLabel(state.month);
+    Array.prototype.forEach.call(document.querySelectorAll(".view button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-view") === state.view)); });
+    $("cal-panel").hidden = state.view !== "cal";
+    renderMakers();
+    renderGrid();
+    if (!(dirty && document.activeElement && document.activeElement.tagName === "TEXTAREA")) renderList();
+  }
+
+  /* ---------- actions ---------- */
+  function saveNote(id, text, btn) {
+    if (!notesCol) return;
+    btn.disabled = true;
+    var doc = notesCol.doc(id);
+    var op = text ? doc.set({ text: text }) : doc.delete();
+    op.then(function () {
+      if (text) notes[id] = text; else delete notes[id];
+      dirty = false; $("msg").textContent = "入荷メモを保存しました"; $("msg").className = "msg";
+    }, function () { $("msg").textContent = "保存できませんでした。もう一度お試しください。"; }).then(function () { btn.disabled = false; });
+  }
+
+  $("prev").addEventListener("click", function () { state.month = shiftMonth(state.month, -1); state.day = state.month === todayKey.slice(0, 7) ? todayKey : state.month + "-01"; state.open = null; renderAll(); });
+  $("next").addEventListener("click", function () { state.month = shiftMonth(state.month, 1); state.day = state.month === todayKey.slice(0, 7) ? todayKey : state.month + "-01"; state.open = null; renderAll(); });
+  $("go-today").addEventListener("click", function () { state.month = todayKey.slice(0, 7); state.day = todayKey; state.open = null; renderAll(); });
+  Array.prototype.forEach.call(document.querySelectorAll(".view button"), function (b) {
+    b.addEventListener("click", function () { state.view = b.getAttribute("data-view"); state.open = null; renderAll(); });
+  });
+  var qt = null;
+  $("q").addEventListener("input", function () { clearTimeout(qt); qt = setTimeout(function () { state.q = $("q").value.trim(); dirty = false; renderAll(); }, 150); });
+
+  /* ---------- data ---------- */
+  renderAll();
+  (async function boot() {
+    var slow = setTimeout(function () { if (!loaded) { dataErr = "データに接続できていません。時間をおいてページを開き直してください。"; renderList(); } }, 10000);
+    try {
+      if (!window.claude || !window.claude.use) throw new Error("no runtime");
+      var db = await window.claude.use("db");
+      if (!db) throw new Error("no db");
+      db.collection("calendar").onSnapshot(function (snap) {
+        var next = {};
+        snap.docs.forEach(function (d) { var v = d.data() || {}; next[d.id] = Array.isArray(v.items) ? v.items : []; });
+        months = next;
+        if (!snap.metadata.fromCache) { loaded = true; clearTimeout(slow); }
+        else if (snap.docs.length) loaded = true;
+        dirty = false;
+        renderAll();
+      }, function () { dataErr = "データを読み込めませんでした。ページを開き直してください。"; renderList(); });
+      db.doc("meta/info").onSnapshot(function (s) { renderMeta(s.exists ? s.data() : null); }, function () {});
+      var user = await window.claude.use("user");
+      var uid = user ? await user.id() : null;
+      if (uid) {
+        notesCol = db.doc("data/users/" + uid + "/profile").collection("seen");
+        notesCol.onSnapshot(function (snap) {
+          var n = {}; snap.docs.forEach(function (d) { var v = d.data() || {}; if (typeof v.text === "string") n[d.id] = v.text; });
+          notes = n; if (!dirty) renderList();
+        }, function () {});
+        renderList();
+      }
+    } catch (e) {
+      dataErr = "データに接続できませんでした。Claudeのアプリ内でこのページを開いてください。";
+      renderList();
+    }
+  })();
+})();
+</script>
+
+</body></html>
