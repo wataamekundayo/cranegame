@@ -1,0 +1,752 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#29245f"><link rel="manifest" href="manifest.webmanifest"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>クレーン収支帳</title>
+<meta name="claude:search" content="クレーンゲームで使ったお金と、獲れた景品の個数を記録して単価を確認する家計簿風のページです。日付・店舗・使用金額・種類(食品系、フィギュア系、日用系、ぬいぐるみ系)・設定(橋渡し、フック、確率機)・筐体名・無料クーポンの回数・景品名を入力すると、月ごとの使用金額、獲得個数、獲得率、単価、種類別の集計が出ます。店舗名は保存され、次回から選べます。どうやって取ったかのメモも書けます。年ごと、月ごと、種類ごとに絞り込んで単価を見られます。表示は標準と白に切り替えられます。獲れなかった景品も記録できます。UFOキャッチャー、ゲーセン、プライズゲームの収支管理アプリ。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Space+Grotesk:wght@500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+/* Layout: one narrow column like a cabinet score panel: big balance on top, entry form, monthly bars, history. */
+:root {
+  --bg: #eef0f7;
+  --surface: #ffffff;
+  --surface-2: #f4f5fb;
+  --ink: #161a33;
+  --muted: #565c7a;
+  --line: #dadded;
+  --accent: #4338ca;
+  --accent-ink: #ffffff;
+  --gain: #0a7d4d;
+  --gain-bg: #dcf4e8;
+  --loss: #c42b41;
+  --loss-bg: #fde4e8;
+  --coin: #b97f00;
+  --coin-bg: #fff3d1;
+  --font-head: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+  --font-body: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --font-num: "Space Grotesk", "Noto Sans JP", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101328; --surface: #1a1e3a; --surface-2: #232849; --ink: #eceefb; --muted: #a4aaca; --line: #2d3356;
+    --accent: #968dff; --accent-ink: #11142a; --gain: #55d495; --gain-bg: #153a2c; --loss: #ff8294; --loss-bg: #3d1e2c;
+    --coin: #f2bb2e; --coin-bg: #3a3014; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101328; --surface: #1a1e3a; --surface-2: #232849; --ink: #eceefb; --muted: #a4aaca; --line: #2d3356;
+  --accent: #968dff; --accent-ink: #11142a; --gain: #55d495; --gain-bg: #153a2c; --loss: #ff8294; --loss-bg: #3d1e2c;
+  --coin: #f2bb2e; --coin-bg: #3a3014; color-scheme: dark;
+}
+:root[data-skin="white"] {
+  --bg: #ffffff; --surface: #ffffff; --surface-2: #f2f3f7; --ink: #14172b; --muted: #5a607c; --line: #dfe1ea;
+  --accent: #4338ca; --accent-ink: #ffffff; --gain: #0a7d4d; --gain-bg: #dcf4e8; --loss: #c42b41; --loss-bg: #fde4e8;
+  --coin: #b97f00; --coin-bg: #fff3d1; color-scheme: light;
+}
+.skin { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.skin button { font: inherit; font-size: .8rem; border: 0; background: transparent; color: var(--muted); padding: 6px 13px; cursor: pointer; }
+.skin button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.xlink { font-size: .8rem; font-weight: 700; color: var(--accent); text-decoration: none; border: 1px solid var(--accent); border-radius: 999px; padding: 5px 13px; white-space: nowrap; }
+.filters { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.filters .field-inline { flex-direction: column; align-items: stretch; gap: 4px; }
+.filters select { width: 100%; }
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.6;
+  padding-block: 20px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 720px; margin-inline: auto; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+header svg { color: var(--accent); flex: none; }
+h1 { font-family: var(--font-head); font-size: 1.6rem; line-height: 1.2; margin: 0; letter-spacing: .01em; }
+.sub { color: var(--muted); font-size: .85rem; margin: 2px 0 0; }
+h2 { font-family: var(--font-head); font-size: 1.05rem; margin: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; min-width: 0; box-shadow: 0 1px 2px rgba(20, 23, 43, .05); }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.note { color: var(--muted); font-size: .8rem; margin: 0; }
+
+/* Summary */
+.balance-label { color: var(--muted); font-size: .85rem; margin: 0; }
+.balance { font-family: var(--font-num); font-weight: 700; font-size: clamp(2.4rem, 11vw, 3.4rem); line-height: 1.1; margin: 2px 0 14px; font-variant-numeric: tabular-nums; }
+.balance.gain { color: var(--gain); }
+.balance.loss { color: var(--loss); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin: 0; }
+.stat { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.stat dt { color: var(--muted); font-size: .75rem; }
+.stat dd { margin: 0; font-family: var(--font-num); font-weight: 700; font-size: 1.15rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat dd small { font-family: var(--font-body); font-weight: 400; font-size: .75rem; color: var(--muted); }
+
+/* Month filter */
+.field-inline { display: flex; align-items: center; gap: 8px; }
+label { font-size: .8rem; color: var(--muted); }
+textarea { resize: vertical; min-height: 4.5em; line-height: 1.5; }
+.row-memo { margin-top: 4px; font-size: .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+select, textarea, input[type="text"], input[type="number"], input[type="date"] {
+  font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 9px 11px; min-width: 0; width: 100%;
+}
+select { width: auto; }
+input:focus-visible, select:focus-visible, button:focus-visible, .seg input:focus-visible + span {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* Form */
+form { display: grid; gap: 14px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.coins { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.coin {
+  font-family: var(--font-num); font-weight: 700; font-size: .85rem; color: var(--coin); background: var(--coin-bg);
+  border: 1.5px solid var(--coin); border-radius: 999px; padding: 4px 12px; cursor: pointer;
+}
+.coin.ghost { color: var(--muted); background: transparent; border-color: var(--line); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg label { display: block; color: var(--ink); font-size: .95rem; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span { display: block; text-align: center; padding: 10px; border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; cursor: pointer; font-weight: 500; }
+.seg input:checked + span { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.btn { font: inherit; font-weight: 700; cursor: pointer; border: 0; border-radius: 10px; padding: 12px 18px; background: var(--accent); color: var(--accent-ink); }
+.btn:disabled { opacity: .55; cursor: default; }
+.msg { min-height: 1.4em; margin: 0; font-size: .85rem; }
+.msg.err { color: var(--loss); }
+.msg.ok { color: var(--gain); }
+
+/* Months */
+.months { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.month-btn {
+  width: 100%; display: grid; grid-template-columns: 6.8em 1fr 6.4em; align-items: center; gap: 10px; text-align: left;
+  font: inherit; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 6px 8px; cursor: pointer;
+}
+.month-btn[aria-pressed="true"] { background: var(--surface-2); border-color: var(--line); }
+.month-name { font-size: .85rem; color: var(--muted); }
+.track { position: relative; height: 14px; }
+.track::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--line); }
+.bar { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; }
+.bar.gain { left: 50%; background: var(--gain); }
+.bar.loss { right: 50%; background: var(--loss); }
+.month-val { font-family: var(--font-num); font-weight: 700; font-size: .9rem; text-align: right; font-variant-numeric: tabular-nums; }
+.gain-text { color: var(--gain); }
+.loss-text { color: var(--loss); }
+
+/* History */
+.history { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; flex-direction: column; gap: 5px; padding: 14px 0; border-top: 1px solid var(--line); }
+.row-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font-size: .72rem; padding: 1px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); }
+.row:first-child { border-top: 0; padding-top: 0; }
+.row-date { font-family: var(--font-num); font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.row-main { min-width: 0; }
+.row-title { font-weight: 700; overflow-wrap: anywhere; }
+.row-title.miss { color: var(--muted); font-weight: 500; }
+.row-meta { color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+.chip { font-family: var(--font-num); font-weight: 700; font-size: .95rem; padding: 3px 10px; border-radius: 999px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip.gain { color: var(--gain); background: var(--gain-bg); }
+.chip.loss { color: var(--loss); background: var(--loss-bg); }
+.chip.even { color: var(--muted); background: var(--surface-2); }
+.row-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.link-btn { font: inherit; font-size: .8rem; color: var(--muted); background: transparent; border: 0; padding: 2px 4px; cursor: pointer; text-decoration: underline; }
+.link-btn.danger { color: var(--loss); font-weight: 700; }
+.empty { color: var(--muted); text-align: center; padding: 18px 0 6px; margin: 0; }
+.track.one::before { display: none; }
+.bar.spend { left: 0; background: var(--accent); }
+#place-chips .coin { max-width: 100%; overflow-wrap: anywhere; font-family: var(--font-body); font-weight: 500; }
+.cats { display: flex; flex-wrap: wrap; gap: 8px; }
+.cats label { display: block; color: var(--ink); font-size: .9rem; }
+.cats input { position: absolute; opacity: 0; pointer-events: none; }
+.cats span { display: block; text-align: center; padding: 7px 14px; font-size: .88rem; border: 1px solid var(--line); background: var(--surface-2); border-radius: 999px; cursor: pointer; font-weight: 500; }
+.cats input:checked + span { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.cats input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.crow { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.crow:first-child { border-top: 0; padding-top: 0; }
+footer { color: var(--muted); font-size: .78rem; text-align: center; }
+/* Phone: one column. The two column wrappers dissolve, so summary, form and lists are ordered directly. */
+.form-col, .main-col { display: contents; }
+.wrap > header { order: 0; }
+.main-col > section { order: 3; }
+.wrap .s-sum { order: 1; }
+.wrap .s-form { order: 2; }
+.wrap > footer { order: 9; }
+/* Wide screen: form on the left, summary and lists on the right. */
+@media (min-width: 960px) {
+  .wrap { max-width: 1080px; display: grid; grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); column-gap: 24px; row-gap: 20px; align-items: start; }
+  .wrap > header, .wrap > footer { grid-column: 1 / -1; }
+  .form-col { display: block; grid-column: 1; grid-row: 2; min-width: 0; }
+  .main-col { display: flex; flex-direction: column; gap: 20px; grid-column: 2; grid-row: 2; min-width: 0; }
+}
+@media (max-width: 440px) {
+  .month-btn { grid-template-columns: 6.4em 1fr 5.4em; gap: 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .coin, .seg span { transition: transform .08s ease; }
+  .btn:active:not(:disabled), .coin:active { transform: translateY(1px); }
+}
+</style>
+<script>try { if (localStorage.getItem("crane-skin") === "white") document.documentElement.setAttribute("data-skin", "white"); } catch (e) { /* optional */ }</script>
+
+<div class="wrap">
+  <header>
+    <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M24 3v11"/><rect x="17" y="14" width="14" height="8" rx="3" fill="currentColor" stroke="none"/>
+      <path d="M19 22C11 24 9 32 13 39M29 22c8 2 10 10 6 17M24 22v16"/>
+    </svg>
+    <div>
+      <h1>クレーン収支帳</h1>
+      <p class="sub">使ったお金と、獲れた景品の個数を記録します</p>
+    </div>
+    <a class="xlink" href="https://claude.ai/artifact/BK74fVfNnmd4fKQAJHbdB2" target="_blank" rel="noopener noreferrer">プライズカレンダー →</a>
+    <div class="skin" role="group" aria-label="表示テーマ">
+      <button type="button" data-skin="std" aria-pressed="true">標準</button>
+      <button type="button" data-skin="white" aria-pressed="false">白</button>
+    </div>
+  </header>
+
+  <div class="form-col">
+  <section class="panel s-form" aria-labelledby="add-title">
+    <div class="panel-head"><h2 id="add-title">保存する</h2></div>
+    <form id="form" novalidate>
+      <div class="grid2">
+        <div class="field">
+          <label for="f-date">日付</label>
+          <input id="f-date" type="date">
+        </div>
+        <div class="field">
+          <label for="f-place">店舗</label>
+          <input id="f-place" type="text" list="places" maxlength="40" placeholder="例: 駅前のゲーセン" autocomplete="off">
+          <datalist id="places"></datalist>
+          <div class="coins" id="place-chips" aria-label="最近行った店舗"></div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-machine">筐体名(任意)</label>
+        <input id="f-machine" type="text" list="machines" maxlength="40" placeholder="例: UFO9" autocomplete="off">
+        <datalist id="machines"></datalist>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="f-spent">使用金額(円)</label>
+          <input id="f-spent" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="0">
+        </div>
+        <div class="field">
+          <label for="f-coupon">無料クーポン(回)</label>
+          <input id="f-coupon" type="number" inputmode="numeric" min="0" max="999" step="1" value="0">
+        </div>
+      </div>
+      <div class="coins" aria-label="金額をすばやく足す">
+        <button type="button" class="coin" data-add="100">+100</button>
+        <button type="button" class="coin" data-add="500">+500</button>
+        <button type="button" class="coin" data-add="1000">+1,000</button>
+        <button type="button" class="coin ghost" data-add="0">リセット</button>
+      </div>
+      <div class="field">
+        <span class="note" id="res-label">結果</span>
+        <div class="seg" role="radiogroup" aria-labelledby="res-label">
+          <label><input type="radio" name="result" id="r-got" value="got" checked><span>獲れた</span></label>
+          <label><input type="radio" name="result" id="r-miss" value="miss"><span>獲れなかった</span></label>
+        </div>
+      </div>
+      <div class="field">
+        <span class="note" id="cat-label">種類</span>
+        <div class="cats" role="radiogroup" aria-labelledby="cat-label">
+          <label><input type="radio" name="cat" value="食品系"><span>食品系</span></label>
+          <label><input type="radio" name="cat" value="フィギュア系"><span>フィギュア系</span></label>
+          <label><input type="radio" name="cat" value="日用系"><span>日用系</span></label>
+          <label><input type="radio" name="cat" value="ぬいぐるみ系"><span>ぬいぐるみ系</span></label>
+          <label><input type="radio" name="cat" value="その他" checked><span>その他</span></label>
+        </div>
+      </div>
+      <div class="field">
+        <span class="note" id="set-label">設定</span>
+        <div class="cats" role="radiogroup" aria-labelledby="set-label">
+          <label><input type="radio" name="setting" value="橋渡し"><span>橋渡し</span></label>
+          <label><input type="radio" name="setting" value="フック"><span>フック</span></label>
+          <label><input type="radio" name="setting" value="確率機"><span>確率機</span></label>
+          <label><input type="radio" name="setting" value="その他" checked><span>その他</span></label>
+        </div>
+      </div>
+      <div class="grid2" id="prize-fields">
+        <div class="field">
+          <label for="f-prize">景品名</label>
+          <input id="f-prize" type="text" maxlength="60" placeholder="例: 〇〇のぬいぐるみ" autocomplete="off">
+        </div>
+        <div class="field" id="qty-field">
+          <label for="f-qty">取れた個数</label>
+          <input id="f-qty" type="number" inputmode="numeric" min="1" max="999" step="1" value="1">
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-memo">メモ</label>
+        <textarea id="f-memo" rows="3" maxlength="500" placeholder="例: アームを奥に当てて転がして、2回目で落ちた"></textarea>
+      </div>
+      <p class="msg" id="msg" role="status" aria-live="polite"></p>
+      <button class="btn" id="save" type="submit">保存する</button>
+    </form>
+  </section>
+  </div>
+
+  <div class="main-col">
+
+  <section class="panel s-sum" aria-labelledby="sum-title">
+    <div class="panel-head">
+      <h2 id="sum-title">使用金額</h2>
+      <div class="filters">
+        <div class="field-inline">
+          <label for="f-catfilter">種類</label>
+          <select id="f-catfilter">
+            <option value="all">すべて</option>
+            <option value="食品系">食品系</option>
+            <option value="フィギュア系">フィギュア系</option>
+            <option value="日用系">日用系</option>
+            <option value="ぬいぐるみ系">ぬいぐるみ系</option>
+            <option value="その他">その他</option>
+          </select>
+        </div>
+        <div class="field-inline">
+          <label for="f-month">期間</label>
+          <select id="f-month"><option value="all">すべて</option></select>
+        </div>
+      </div>
+    </div>
+    <p class="balance-label" id="bal-label">すべての期間の使用金額</p>
+    <p class="balance" id="bal">¥0</p>
+    <dl class="stats">
+      <div class="stat"><dt>獲得個数</dt><dd id="st-qty">0個</dd></div>
+      <div class="stat"><dt>無料クーポン</dt><dd id="st-coupon">0回</dd></div>
+      <div class="stat"><dt>獲得率</dt><dd id="st-rate">-</dd></div>
+      <div class="stat"><dt>単価(獲得1個あたり)</dt><dd id="st-avg">-</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel" aria-labelledby="yr-title">
+    <div class="panel-head">
+      <h2 id="yr-title">年ごとの使用金額</h2>
+      <p class="note">年をタップすると、その年だけに絞り込めます</p>
+    </div>
+    <ul class="months" id="years"></ul>
+    <p class="empty" id="years-empty" hidden>記録が増えると、ここに年ごとの使用金額が並びます。</p>
+  </section>
+
+  <section class="panel" aria-labelledby="mon-title">
+    <div class="panel-head">
+      <h2 id="mon-title">月ごとの使用金額</h2>
+      <p class="note">月をタップすると、その月だけに絞り込めます</p>
+    </div>
+    <ul class="months" id="months"></ul>
+    <button type="button" class="link-btn" id="months-more" hidden>さらに前の月を表示</button>
+    <p class="empty" id="months-empty" hidden>記録が増えると、ここに月ごとの使用金額が並びます。</p>
+  </section>
+
+  <section class="panel" aria-labelledby="cat-title">
+    <div class="panel-head">
+      <h2 id="cat-title">種類別</h2>
+      <p class="note">上の期間の選択に合わせて集計します</p>
+    </div>
+    <ul class="history" id="cats-list"></ul>
+    <p class="empty" id="cats-empty" hidden>記録が増えると、ここに種類ごとの単価と使用金額が並びます。</p>
+  </section>
+
+  <section class="panel" aria-labelledby="his-title">
+    <div class="panel-head">
+      <h2 id="his-title">履歴</h2>
+      <p class="note" id="his-count"></p>
+    </div>
+    <p class="note" id="load-note" hidden></p>
+    <ul class="history" id="history"></ul>
+    <p class="empty" id="history-empty" hidden>まだ記録がありません。上のフォームから、最初の1件を入れてみましょう。</p>
+  </section>
+
+  </div>
+
+  <footer id="store-note"></footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = new Intl.NumberFormat("ja-JP");
+  var yen = function (n) { return "¥" + fmt.format(Math.abs(Math.round(n))); };
+  var signed = function (n) { return (n > 0 ? "+" : n < 0 ? "−" : "") + yen(n); };
+  var pad = function (n) { return String(n).padStart(2, "0"); };
+  var todayStr = function () { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+  var WEEK = ["日", "月", "火", "水", "木", "金", "土"];
+  var CATS = ["食品系", "フィギュア系", "日用系", "ぬいぐるみ系", "その他"];
+
+  function h(tag, attrs) {
+    var e = document.createElement(tag);
+    var a = attrs || {};
+    Object.keys(a).forEach(function (k) {
+      var v = a[k];
+      if (k === "class") e.className = v;
+      else if (k.indexOf("on") === 0) e.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) e.setAttribute(k, v);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      if (Array.isArray(c)) { c.forEach(function (x) { e.append(x instanceof Node ? x : String(x)); }); continue; }
+      e.append(c instanceof Node ? c : String(c));
+    }
+    return e;
+  }
+
+  /* ---------- state ---------- */
+  var rows = [];
+  var loaded = false;
+  var monthSel = null;      // null until first data, then "all" or "YYYY-MM"
+  var confirmId = null;
+  var store = null;
+  var dateTouched = false;
+
+  var qtyOf = function (r) { return r.got ? Math.max(1, Math.round(r.qty || 1)) : 0; };
+  var placeTouched = false;
+  var monthsShown = 12;
+  var catSel = "all";
+
+  /* ---------- storage: private db per viewer, else this browser ---------- */
+  var LS_KEY = "crane-ledger-v1";
+  function localStore() {
+    var mem = [];
+    var cbs = [];
+    try { var raw = localStorage.getItem(LS_KEY); if (raw) mem = JSON.parse(raw) || []; } catch (e) { mem = []; }
+    function persist() { try { localStorage.setItem(LS_KEY, JSON.stringify(mem)); } catch (e) { /* in-memory only */ } }
+    function emit() { cbs.forEach(function (cb) { cb(mem.slice(), false); }); }
+    return {
+      kind: "local",
+      subscribe: function (cb) { cbs.push(cb); setTimeout(emit, 0); },
+      add: function (rec) { rec.id = "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); mem.push(rec); persist(); emit(); return Promise.resolve(); },
+      remove: function (id) { mem = mem.filter(function (r) { return r.id !== id; }); persist(); emit(); return Promise.resolve(); }
+    };
+  }
+  function dbStore(col) {
+    return {
+      kind: "db",
+      subscribe: function (cb, onErr) {
+        col.onSnapshot(function (snap) {
+          cb(snap.docs.map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; return o; }), !!(snap.metadata && snap.metadata.fromCache));
+        }, onErr);
+      },
+      add: function (rec) { return col.add(rec).then(function () {}); },
+      remove: function (id) { return col.doc(id).delete(); }
+    };
+  }
+  function openCollection() {
+    var attempt = (async function () {
+      if (!window.claude || !window.claude.use) return null;
+      var db = await window.claude.use("db");
+      var user = await window.claude.use("user");
+      if (!db || !user) return null;
+      var uid = await user.id();
+      if (!uid) return null;
+      return db.doc("data/users/" + uid + "/profile").collection("plays");
+    })().catch(function () { return null; });
+    var timeout = new Promise(function (res) { setTimeout(function () { res(null); }, 5000); });
+    return Promise.race([attempt, timeout]);
+  }
+
+  /* ---------- derived ---------- */
+  function sorted(list) {
+    return list.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.ts || 0) - (a.ts || 0);
+    });
+  }
+  function monthKeys() {
+    var set = {};
+    rows.forEach(function (r) { if (r.date) set[r.date.slice(0, 7)] = true; });
+    return Object.keys(set).sort().reverse();
+  }
+  function filtered() {
+    return byCat(periodFiltered());
+  }
+  function byCat(list) {
+    return catSel === "all" ? list : list.filter(function (r) { return (r.cat || "その他") === catSel; });
+  }
+  function periodFiltered() {
+    if (!monthSel || monthSel === "all") return rows;
+    var pre = monthSel.charAt(0) === "y" ? monthSel.slice(1) : monthSel;
+    return rows.filter(function (r) { return r.date && r.date.indexOf(pre) === 0; });
+  }
+  function monthLabel(k) {
+    if (k.charAt(0) === "y") return k.slice(1) + "年";
+    var p = k.split("-");
+    return p[0] + "年" + Number(p[1]) + "月";
+  }
+
+  /* ---------- render ---------- */
+  function renderMonthSelect() {
+    var sel = $("f-month");
+    var keys = monthKeys();
+    var years = [];
+    keys.forEach(function (k) { if (years.indexOf(k.slice(0, 4)) < 0) years.push(k.slice(0, 4)); });
+    if (monthSel === null) {
+      var cur = todayStr().slice(0, 7);
+      monthSel = keys.indexOf(cur) >= 0 ? cur : "all";
+    }
+    if (monthSel !== "all" && keys.indexOf(monthSel) < 0 && years.map(function (y) { return "y" + y; }).indexOf(monthSel) < 0) monthSel = "all";
+    sel.replaceChildren(h("option", { value: "all" }, "すべて"));
+    years.forEach(function (y) {
+      var g = h("optgroup", { label: y + "年" }, h("option", { value: "y" + y }, y + "年すべて"));
+      keys.forEach(function (k) { if (k.slice(0, 4) === y) g.append(h("option", { value: k }, monthLabel(k))); });
+      sel.append(g);
+    });
+    sel.value = monthSel;
+  }
+
+  function renderSummary() {
+    var list = filtered();
+    var spent = 0, wins = 0, qty = 0, coupons = 0;
+    list.forEach(function (r) { spent += r.spent || 0; coupons += r.coupons || 0; if (r.got) { wins++; qty += qtyOf(r); } });
+    $("bal-label").textContent = (monthSel && monthSel !== "all" ? monthLabel(monthSel) : "すべての期間") + (catSel !== "all" ? "・" + catSel : "") + "の使用金額";
+    $("bal").textContent = yen(spent);
+    $("st-qty").textContent = qty + "個";
+    $("st-coupon").textContent = coupons + "回";
+    var rate = $("st-rate");
+    rate.replaceChildren();
+    if (list.length) {
+      rate.append(Math.round(wins / list.length * 100) + "%", " ", h("small", {}, wins + "/" + list.length + "件"));
+    } else rate.textContent = "-";
+    $("st-avg").textContent = qty ? yen(spent / qty) : "-";
+  }
+
+  function renderMonths() {
+    var ul = $("months");
+    var allKeys = monthKeys();
+    var keys = allKeys.slice(0, monthsShown);
+    $("months-more").hidden = allKeys.length <= monthsShown;
+    ul.replaceChildren();
+    $("months-empty").hidden = !(loaded && keys.length === 0);
+    var totals = keys.map(function (k) {
+      var t = 0;
+      byCat(rows).forEach(function (r) { if (r.date && r.date.slice(0, 7) === k) t += r.spent || 0; });
+      return t;
+    });
+    var max = Math.max.apply(null, totals.map(Math.abs).concat([1]));
+    keys.forEach(function (k, i) {
+      var t = totals[i];
+      var w = Math.round(t / max * 100);
+      var btn = h("button", { type: "button", class: "month-btn", "aria-pressed": String(monthSel === k), onclick: function () { monthSel = monthSel === k ? "all" : k; renderAll(); } },
+        h("span", { class: "month-name" }, k.slice(0, 4) + "年" + Number(k.slice(5)) + "月"),
+        h("span", { class: "track one", "aria-hidden": "true" }, t === 0 ? null : h("span", { class: "bar spend", style: "width:" + w + "%" })),
+        h("span", { class: "month-val" }, yen(t)));
+      ul.append(h("li", {}, btn));
+    });
+  }
+
+  function renderYears() {
+    var ul = $("years");
+    ul.replaceChildren();
+    var tot = {};
+    byCat(rows).forEach(function (r) { if (r.date) { var y = r.date.slice(0, 4); tot[y] = (tot[y] || 0) + (r.spent || 0); } });
+    var ys = Object.keys(tot).sort().reverse();
+    $("years-empty").hidden = !(loaded && ys.length === 0);
+    var max = Math.max.apply(null, ys.map(function (y) { return tot[y]; }).concat([1]));
+    ys.forEach(function (y) {
+      var t = tot[y];
+      var key = "y" + y;
+      var btn = h("button", { type: "button", class: "month-btn", "aria-pressed": String(monthSel === key), onclick: function () { monthSel = monthSel === key ? "all" : key; renderAll(); } },
+        h("span", { class: "month-name" }, y + "年"),
+        h("span", { class: "track one", "aria-hidden": "true" }, t === 0 ? null : h("span", { class: "bar spend", style: "width:" + Math.round(t / max * 100) + "%" })),
+        h("span", { class: "month-val" }, yen(t)));
+      ul.append(h("li", {}, btn));
+    });
+  }
+
+  function dateLabel(s) {
+    var p = (s || "").split("-");
+    if (p.length !== 3) return s || "";
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    return Number(p[1]) + "/" + Number(p[2]) + "(" + WEEK[d.getDay()] + ")";
+  }
+
+  function renderHistory() {
+    var list = sorted(filtered());
+    var ul = $("history");
+    ul.replaceChildren();
+    $("history-empty").hidden = !(loaded && rows.length === 0);
+    $("his-count").textContent = loaded && rows.length ? list.length + "件" : "";
+    if (!loaded) { ul.append(h("li", { class: "note" }, "読み込み中…")); return; }
+    list.forEach(function (r) {
+      var title = r.got ? (r.prize || "景品") : (r.prize ? r.prize + "(獲得なし)" : "獲得なし");
+      var tags = [r.cat || "その他", r.setting].filter(Boolean);
+      var info = [r.place, r.machine, r.got ? "獲得 " + qtyOf(r) + "個" : null, r.coupons ? "無料クーポン " + r.coupons + "回" : null].filter(Boolean).join(" ・ ");
+      var actions = confirmId === r.id
+        ? h("div", { class: "row-actions" },
+            h("button", { type: "button", class: "link-btn danger", onclick: function () { doDelete(r.id); } }, "この記録を削除する"),
+            h("button", { type: "button", class: "link-btn", onclick: function () { confirmId = null; renderHistory(); } }, "やめる"))
+        : h("div", { class: "row-actions" },
+            h("button", { type: "button", class: "link-btn", onclick: function () { confirmId = r.id; renderHistory(); } }, "削除"));
+      ul.append(h("li", { class: "row" },
+        h("div", { class: "row-top" },
+          h("span", { class: "row-date" }, dateLabel(r.date)),
+          h("span", { class: "chip even" }, yen(r.spent || 0))),
+        h("div", { class: "row-title" + (r.got ? "" : " miss") }, title),
+        h("div", { class: "tags" }, tags.map(function (t) { return h("span", { class: "tag" }, t); })),
+        info ? h("div", { class: "row-meta" }, info) : null,
+        r.memo ? h("div", { class: "row-memo" }, r.memo) : null,
+        actions));
+    });
+  }
+
+  function renderCats() {
+    var ul = $("cats-list");
+    ul.replaceChildren();
+    var list = periodFiltered();
+    $("cats-empty").hidden = !(loaded && list.length === 0);
+    CATS.forEach(function (c) {
+      var items = list.filter(function (r) { return (r.cat || "その他") === c; });
+      if (!items.length) return;
+      var spent = 0, qty = 0;
+      items.forEach(function (r) { spent += r.spent || 0; qty += qtyOf(r); });
+      ul.append(h("li", { class: "crow" },
+        h("div", { class: "row-main" },
+          h("div", { class: "row-title" }, c),
+          h("div", { class: "row-meta" }, "獲得 " + qty + "個(" + items.length + "件) ・ 単価 " + (qty ? yen(spent / qty) : "-"))),
+        h("span", { class: "chip even" }, yen(spent))));
+    });
+  }
+
+  function renderPlaces() {
+    var seen = {}, recent = [];
+    sorted(rows).forEach(function (r) { if (r.place && !seen[r.place]) { seen[r.place] = true; recent.push(r.place); } });
+    $("places").replaceChildren.apply($("places"), recent.slice(0, 30).map(function (p) { return h("option", { value: p }); }));
+    var mseen = {}, ms = [];
+    sorted(rows).forEach(function (r) { if (r.machine && !mseen[r.machine]) { mseen[r.machine] = true; ms.push(r.machine); } });
+    $("machines").replaceChildren.apply($("machines"), ms.slice(0, 30).map(function (m) { return h("option", { value: m }); }));
+    var box = $("place-chips");
+    box.replaceChildren.apply(box, recent.slice(0, 5).map(function (p) {
+      return h("button", { type: "button", class: "coin ghost", onclick: function () { $("f-place").value = p; placeTouched = true; } }, p);
+    }));
+  }
+
+  function prefillPlace() {
+    var el = $("f-place");
+    if (placeTouched || el.value) return;
+    var last = sorted(rows).filter(function (r) { return r.place; })[0];
+    var p = last ? last.place : "";
+    if (!p) { try { p = localStorage.getItem("crane-last-place") || ""; } catch (e) { p = ""; } }
+    if (p) el.value = p;
+  }
+
+  function renderAll() {
+    renderMonthSelect(); renderSummary(); renderYears(); renderMonths(); renderCats(); renderHistory(); renderPlaces();
+  }
+
+  /* ---------- actions ---------- */
+  function say(text, cls) { var m = $("msg"); m.textContent = text; m.className = "msg " + (cls || ""); }
+  var busy = false;
+  function doDelete(id) {
+    if (busy || !store) return;
+    busy = true;
+    store.remove(id).then(function () { confirmId = null; }, function () { say("削除できませんでした。もう一度お試しください。", "err"); })
+      .then(function () { busy = false; renderHistory(); });
+  }
+
+  $("form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (busy) return;
+    if (!store) { say("保存先を準備しています。数秒後にもう一度押してください。", "err"); return; }
+    var spentRaw = $("f-spent").value.trim();
+    var spent = Math.round(Number(spentRaw));
+    if (spentRaw === "" || !(spent >= 0) || spent > 1000000) { say("使用金額を0〜1,000,000円で入力してください。", "err"); $("f-spent").focus(); return; }
+    var got = $("r-got").checked;
+    var qty = got ? Math.round(Number($("f-qty").value || 1)) : 0;
+    if (got && (!(qty >= 1) || qty > 999)) { say("取れた個数を1〜999で入力してください。", "err"); $("f-qty").focus(); return; }
+    var coupons = Math.round(Number($("f-coupon").value || 0));
+    if (!(coupons >= 0) || coupons > 999) { say("無料クーポンの回数を0〜999で入力してください。", "err"); $("f-coupon").focus(); return; }
+    var date = dateTouched && $("f-date").value ? $("f-date").value : todayStr();
+    var rec = {
+      date: date, ts: Date.now(), place: $("f-place").value.trim(), spent: spent, got: got,
+      prize: $("f-prize").value.trim(), qty: qty,
+      cat: (document.querySelector('input[name="cat"]:checked') || {}).value || "その他",
+      setting: (document.querySelector('input[name="setting"]:checked') || {}).value || "その他",
+      machine: $("f-machine").value.trim(),
+      coupons: coupons,
+      memo: $("f-memo").value.trim()
+    };
+    busy = true;
+    $("save").disabled = true;
+    store.add(rec).then(function () {
+      $("f-spent").value = ""; $("f-prize").value = ""; $("f-qty").value = "1"; $("f-memo").value = ""; $("f-coupon").value = "0";
+      if (rec.place) { try { localStorage.setItem("crane-last-place", rec.place); } catch (e) { /* optional */ } }
+      var selPre = monthSel && monthSel.charAt(0) === "y" ? monthSel.slice(1) : monthSel;
+      if (monthSel && monthSel !== "all" && date.indexOf(selPre) !== 0) monthSel = date.slice(0, 7);
+      say("保存しました(使用金額 " + yen(rec.spent) + ")", "ok");
+    }, function (err) {
+      say(err && err.code === "quota_exceeded" ? "保存の上限に達しています。古い記録を削除してください。" : "保存できませんでした。もう一度お試しください。", "err");
+    }).then(function () { busy = false; $("save").disabled = false; renderAll(); });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll(".coin"), function (b) {
+    b.addEventListener("click", function () {
+      var add = Number(b.getAttribute("data-add"));
+      var el = $("f-spent");
+      el.value = add === 0 ? "" : String((Number(el.value) || 0) + add);
+    });
+  });
+  function syncResult() {
+    var got = $("r-got").checked;
+    $("qty-field").hidden = !got;
+  }
+  $("r-got").addEventListener("change", syncResult);
+  $("r-miss").addEventListener("change", syncResult);
+  $("f-month").addEventListener("change", function () { monthSel = $("f-month").value; renderAll(); });
+  $("f-date").addEventListener("input", function () { dateTouched = true; });
+  $("f-place").addEventListener("input", function () { placeTouched = true; });
+  $("months-more").addEventListener("click", function () { monthsShown += 12; renderMonths(); });
+  $("f-catfilter").addEventListener("change", function () { catSel = $("f-catfilter").value; renderAll(); });
+
+  function setSkin(s, save) {
+    var white = s === "white";
+    if (white) document.documentElement.setAttribute("data-skin", "white"); else document.documentElement.removeAttribute("data-skin");
+    Array.prototype.forEach.call(document.querySelectorAll(".skin button"), function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-skin") === (white ? "white" : "std")));
+    });
+    if (save) { try { localStorage.setItem("crane-skin", white ? "white" : "std"); } catch (e) { /* optional */ } }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".skin button"), function (b) {
+    b.addEventListener("click", function () { setSkin(b.getAttribute("data-skin"), true); });
+  });
+  setSkin(document.documentElement.getAttribute("data-skin") === "white" ? "white" : "std", false);
+  $("f-date").value = todayStr();
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && !dateTouched) $("f-date").value = todayStr();
+  });
+  syncResult();
+
+  /* ---------- boot ---------- */
+  renderAll();
+  var slowTimer = null;
+  function onData(list, fromCache) {
+    rows = list;
+    loaded = true;
+    prefillPlace();
+    if (!fromCache) { clearTimeout(slowTimer); $("load-note").hidden = true; }
+    renderAll();
+  }
+  openCollection().then(function (col) {
+    store = col ? dbStore(col) : localStore();
+    $("store-note").textContent = col
+      ? "記録はあなた専用に保存され、他の人には見えません。"
+      : "記録はこのブラウザにだけ保存されます。別の端末では見られません。";
+    if (col) {
+      slowTimer = setTimeout(function () {
+        var n = $("load-note");
+        n.textContent = "保存データに接続できていません。表示中の内容が古い可能性があります。";
+        n.hidden = false;
+      }, 10000);
+    }
+    store.subscribe(onData, function () {
+      var n = $("load-note");
+      n.textContent = "保存データを読み込めませんでした。ページを開き直してください。";
+      n.hidden = false;
+      loaded = true;
+      renderAll();
+    });
+  });
+})();
+</script>
+
+</body></html>
